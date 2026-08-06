@@ -1,0 +1,1586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Customer — Parking System</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%25' stop-color='%232563eb'/><stop offset='100%25' stop-color='%2316a34a'/></linearGradient></defs><rect width='100' height='100' rx='25' fill='url(%23g)'/><text x='50' y='72' font-size='72' font-weight='900' text-anchor='middle' fill='white' font-family='Arial'>P</text></svg>"/>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:Arial,sans-serif;background:#f0f2f5;}
+
+/* TOP BAR */
+.topbar{background:#fff;border-bottom:1px solid #e5e7eb;
+padding:14px 24px;display:flex;justify-content:space-between;align-items:center;}
+.topbar-title{font-size:17px;font-weight:700;}
+.user-info{font-size:12px;color:#888;}
+.btn-logout{padding:6px 16px;background:#fee2e2;color:#dc2626;
+border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:500;}
+.btn-logout:hover{background:#fecaca;}
+
+/* SUMMARY */
+.summary{display:flex;gap:12px;padding:16px 20px;}
+.sum-card{flex:1;background:#fff;border-radius:12px;
+border:1px solid #e5e7eb;padding:12px;text-align:center;}
+.sum-num{font-size:22px;font-weight:700;}
+.sum-label{font-size:11px;color:#888;}
+.vacant-n{color:#16a34a;}.occupied-n{color:#dc2626;}
+.total-n{color:#2563eb;}.booked-n{color:#f59e0b;}
+
+/* SLOT GRID */
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:0 20px 20px;}
+.slot-card{background:#fff;border-radius:12px;border:1px solid #e5e7eb;
+border-left:5px solid #ccc;padding:18px;transition:all .3s;}
+.slot-card.vacant{border-left-color:#16a34a;}
+.slot-card.occupied{border-left-color:#dc2626;}
+.slot-card.booked{border-left-color:#f59e0b;}
+.slot-header{display:flex;justify-content:space-between;
+align-items:center;margin-bottom:10px;}
+.slot-name{font-size:15px;font-weight:600;}
+.slot-icon{width:36px;height:36px;border-radius:8px;
+display:flex;align-items:center;justify-content:center;font-size:18px;}
+.vacant .slot-icon{background:#dcfce7;}
+.occupied .slot-icon{background:#fee2e2;}
+.booked .slot-icon{background:#fef3c7;}
+.slot-status{font-size:12px;font-weight:600;
+padding:3px 12px;border-radius:20px;display:inline-block;}
+.vacant .slot-status{background:#dcfce7;color:#16a34a;}
+.occupied .slot-status{background:#fee2e2;color:#dc2626;}
+.booked .slot-status{background:#fef3c7;color:#f59e0b;}
+.slot-time{font-size:11px;color:#aaa;margin-top:6px;}
+.slot-bookedby{font-size:11px;color:#f59e0b;margin-top:4px;font-weight:500;}
+.slot-booking-time{font-size:10px;color:#6b7280;margin-top:4px;
+background:#f9fafb;padding:4px 8px;border-radius:6px;line-height:1.6;}
+
+.book-btn{width:100%;margin-top:10px;padding:9px;background:#2563eb;
+color:#fff;border:none;border-radius:8px;cursor:pointer;
+font-size:13px;font-weight:500;transition:background .2s;}
+.book-btn:hover{background:#1d4ed8;}
+.book-btn:disabled{background:#93c5fd;cursor:not-allowed;}
+.cancel-btn{width:100%;margin-top:10px;padding:9px;background:#dc2626;
+color:#fff;border:none;border-radius:8px;cursor:pointer;font-size:13px;font-weight:500;}
+.cancel-btn:hover{background:#b91c1c;}
+
+/* MY ACTIVE BOOKING */
+.my-booking{margin:0 20px 12px;padding:16px;background:#eff6ff;
+border:1px solid #bfdbfe;border-radius:12px;display:none;}
+.my-booking h3{font-size:14px;color:#2563eb;margin-bottom:8px;}
+.my-booking p{font-size:13px;color:#555;margin:3px 0;}
+.cancel-booking-btn{margin-top:10px;padding:8px 20px;background:#dc2626;
+color:#fff;border:none;border-radius:8px;cursor:pointer;
+font-size:13px;font-weight:500;}
+
+/* OVERTIME ALERT */
+.overtime-alert{margin:0 20px 12px;padding:16px;
+background:#fff5f5;border:2px solid #dc2626;
+border-radius:12px;display:none;}
+.overtime-alert h3{font-size:15px;color:#dc2626;margin-bottom:10px;}
+.overtime-alert p{font-size:13px;color:#374151;margin:4px 0;}
+.overtime-timer{font-size:22px;font-weight:700;color:#dc2626;
+font-family:monospace;margin:6px 0;}
+.pay-overtime-btn{width:100%;margin-top:12px;padding:11px;
+background:#dc2626;color:#fff;border:none;border-radius:8px;
+cursor:pointer;font-size:14px;font-weight:700;}
+.pay-overtime-btn:hover{background:#b91c1c;}
+
+/* MODAL OVERLAY */
+.modal-overlay{position:fixed;top:0;left:0;width:100%;height:100%;
+background:rgba(0,0,0,0.6);z-index:9999;justify-content:center;
+align-items:flex-start;overflow-y:auto;padding:20px;
+display:none;pointer-events:none;}
+.modal-overlay.active{display:flex;pointer-events:all;}
+.modal{background:#fff;border-radius:16px;padding:28px;width:90%;
+max-width:500px;box-shadow:0 8px 32px rgba(0,0,0,0.3);
+margin:auto;position:relative;z-index:10000;}
+
+/* OVERTIME MODAL */
+.ot-modal-overlay{position:fixed;top:0;left:0;width:100%;height:100%;
+background:rgba(0,0,0,0.65);z-index:99999;justify-content:center;
+align-items:center;display:none;pointer-events:none;}
+.ot-modal-overlay.active{display:flex;pointer-events:all;}
+.ot-modal{background:#fff;border-radius:16px;padding:28px;
+width:90%;max-width:420px;
+box-shadow:0 8px 32px rgba(220,38,38,0.3);
+border:2px solid #dc2626;z-index:100000;}
+
+/* STEP TABS */
+.steps{display:flex;margin-bottom:20px;border-bottom:2px solid #e5e7eb;}
+.step-tab{flex:1;text-align:center;padding:10px 4px;font-size:12px;
+font-weight:600;color:#94a3b8;cursor:default;
+border-bottom:3px solid transparent;margin-bottom:-2px;}
+.step-tab.active{color:#2563eb;border-bottom-color:#2563eb;}
+.step-tab.done{color:#16a34a;border-bottom-color:#16a34a;}
+
+/* STEP CONTENT */
+.step-content{display:none;}
+.step-content.active{display:block;}
+
+/* MODAL FORM */
+.modal h2{font-size:18px;font-weight:700;margin-bottom:4px;}
+.modal-subtitle{font-size:13px;color:#888;margin-bottom:16px;}
+.modal label{display:block;font-size:13px;font-weight:500;
+color:#444;margin-bottom:5px;margin-top:14px;}
+.modal input,.modal select{width:100%;padding:10px 14px;
+border:1px solid #ddd;border-radius:8px;font-size:14px;outline:none;}
+.modal input:focus{border-color:#2563eb;}
+
+/* DATE TIME SECTIONS */
+.dt-section{background:#f8fafc;border-radius:10px;padding:12px;
+border:1px solid #e5e7eb;margin-top:14px;}
+.dt-section-title{font-size:11px;font-weight:700;color:#64748b;
+margin-bottom:10px;text-transform:uppercase;letter-spacing:.5px;}
+.dt-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+
+/* PRICE BOX */
+.price-box{background:linear-gradient(135deg,#eff6ff,#f0fdf4);
+border:1px solid #bfdbfe;border-radius:12px;padding:16px;
+margin-top:16px;display:none;}
+.price-box.show{display:block;}
+.price-box-title{font-size:13px;color:#64748b;
+margin-bottom:10px;font-weight:600;}
+.price-row{display:flex;justify-content:space-between;
+font-size:13px;color:#374151;margin:5px 0;}
+.price-row.total-row{font-size:16px;font-weight:700;color:#2563eb;
+border-top:1px solid #bfdbfe;margin-top:10px;padding-top:10px;}
+.price-note{font-size:11px;color:#92400e;margin-top:10px;
+background:#fef3c7;padding:7px 10px;border-radius:6px;line-height:1.5;}
+
+/* PAYMENT OPTIONS */
+.pay-options{display:grid;grid-template-columns:1fr 1fr 1fr;
+gap:10px;margin-top:14px;}
+.pay-opt{border:2px solid #e5e7eb;border-radius:10px;
+padding:12px 8px;text-align:center;cursor:pointer;transition:all .2s;}
+.pay-opt:hover{border-color:#2563eb;background:#eff6ff;}
+.pay-opt.selected{border-color:#2563eb;background:#eff6ff;}
+.pay-opt-icon{font-size:24px;margin-bottom:4px;}
+.pay-opt-name{font-size:11px;font-weight:600;color:#374151;}
+
+/* UPI / CARD SECTIONS */
+.upi-sec{margin-top:14px;display:none;}
+.upi-sec.show{display:block;}
+.card-sec{margin-top:14px;display:none;}
+.card-sec.show{display:block;}
+
+/* PAY BUTTON */
+.pay-btn{width:100%;padding:14px;
+background:linear-gradient(135deg,#16a34a,#15803d);
+color:#fff;border:none;border-radius:10px;
+font-size:15px;font-weight:700;cursor:pointer;margin-top:16px;}
+.pay-btn:hover{opacity:.9;}
+.pay-btn:disabled{background:#86efac;cursor:not-allowed;}
+
+/* PROCESSING */
+.processing{text-align:center;padding:30px;display:none;}
+.processing.show{display:block;}
+.spinner{width:50px;height:50px;border:4px solid #e5e7eb;
+border-top:4px solid #2563eb;border-radius:50%;
+animation:spin 1s linear infinite;margin:0 auto 16px;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* SUCCESS */
+.success-scr{text-align:center;padding:20px;display:none;}
+.success-scr.show{display:block;}
+.success-icon{font-size:60px;margin-bottom:12px;}
+
+/* MODAL BUTTONS */
+.modal-btns{display:flex;gap:10px;margin-top:18px;}
+.btn-next{flex:1;padding:10px;background:#2563eb;color:#fff;
+border:none;border-radius:8px;font-size:14px;
+font-weight:600;cursor:pointer;}
+.btn-next:hover{background:#1d4ed8;}
+.btn-back{flex:1;padding:10px;background:#f3f4f6;color:#555;
+border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;}
+.btn-cancel-modal{flex:1;padding:10px;background:#f3f4f6;color:#555;
+border:none;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer;}
+
+/* ERROR */
+.form-error{color:#dc2626;font-size:12px;margin-top:10px;
+display:none;background:#fee2e2;padding:8px 12px;border-radius:6px;}
+
+/* CONFLICT */
+.conflict-box{background:#fef3c7;border:1px solid #fcd34d;
+border-radius:8px;padding:10px 12px;margin-top:10px;
+font-size:12px;color:#92400e;display:none;}
+.conflict-box.show{display:block;}
+
+@media(max-width:480px){
+  .grid{grid-template-columns:1fr;}
+  .dt-grid{grid-template-columns:1fr;}
+  .pay-options{grid-template-columns:1fr 1fr 1fr;}
+}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div>
+    <div class="topbar-title">🅿 Smart Parking</div>
+    <div class="user-info" id="userEmail">Loading...</div>
+  </div>
+  <button class="btn-logout" onclick="logout()">Logout</button>
+</div>
+
+<!-- SUMMARY -->
+<div class="summary">
+  <div class="sum-card">
+    <div class="sum-num vacant-n" id="vCount">-</div>
+    <div class="sum-label">Vacant</div>
+  </div>
+  <div class="sum-card">
+    <div class="sum-num booked-n" id="bCount">-</div>
+    <div class="sum-label">Booked</div>
+  </div>
+  <div class="sum-card">
+    <div class="sum-num occupied-n" id="oCount">-</div>
+    <div class="sum-label">Occupied</div>
+  </div>
+  <div class="sum-card">
+    <div class="sum-num total-n">4</div>
+    <div class="sum-label">Total</div>
+  </div>
+</div>
+
+<!-- OVERTIME ALERT -->
+<div class="overtime-alert" id="overtimeAlert">
+  <h3>⚠️ OVERTIME! Your booking time has expired!</h3>
+  <p><strong>Slot:</strong> <span id="otSlot">-</span></p>
+  <p><strong>Vehicle:</strong> <span id="otVehicle">-</span></p>
+  <p><strong>Booking ended at:</strong> <span id="otEndedAt">-</span></p>
+  <p><strong>Overtime running:</strong></p>
+  <div class="overtime-timer" id="otTimer">00:00:00</div>
+  <p><strong>Original Paid:</strong> <span id="otOriginal">₹0</span></p>
+  <p><strong>Extra Charge (₹2/min):</strong>
+    <span id="otExtra" style="color:#dc2626;font-weight:700;">₹0</span>
+  </p>
+  <p style="margin-top:6px;font-size:14px;font-weight:700;">
+    <strong>Total Due:</strong>
+    <span id="otTotalDue" style="color:#dc2626;font-size:16px;">₹0</span>
+  </p>
+  <button class="pay-overtime-btn" onclick="openOvertimeModal()">
+    💳 Pay Overtime Charges Now
+  </button>
+</div>
+
+<!-- MY ACTIVE BOOKING -->
+<div class="my-booking" id="myBooking">
+  <h3>📋 Your Active Booking</h3>
+  <p><strong>Slot:</strong> <span id="mySlot">-</span></p>
+  <p><strong>Vehicle:</strong> <span id="myVehicle">-</span></p>
+  <p><strong>From:</strong> <span id="myFrom">-</span></p>
+  <p><strong>To:</strong> <span id="myTo">-</span></p>
+  <p><strong>Duration:</strong> <span id="myDuration">-</span></p>
+  <p><strong>Amount Paid:</strong> <span id="myAmount">-</span></p>
+  <button class="cancel-booking-btn" onclick="cancelBooking()">
+    Cancel Booking
+  </button>
+</div>
+
+<!-- SLOT GRID -->
+<div class="grid" id="slotGrid"></div>
+
+<!-- ===== OVERTIME PAYMENT MODAL ===== -->
+<div class="ot-modal-overlay" id="otModalOverlay">
+  <div class="ot-modal">
+    <h2 style="color:#dc2626;margin-bottom:4px;">
+      ⏰ Pay Overtime Charges
+    </h2>
+    <p style="font-size:13px;color:#888;margin-bottom:16px;">
+      Your parking time expired. Please pay extra charges.
+    </p>
+
+    <!-- OT Summary -->
+    <div style="background:#fff5f5;border-radius:10px;
+      padding:14px;border:1px solid #fecaca;margin-bottom:16px;">
+      <div class="price-row">
+        <span>Slot</span>
+        <span id="otmSlot" style="font-weight:600;">-</span>
+      </div>
+      <div class="price-row">
+        <span>Vehicle</span>
+        <span id="otmVehicle" style="font-weight:600;">-</span>
+      </div>
+      <div class="price-row">
+        <span>Overtime</span>
+        <span id="otmDuration" style="font-weight:600;color:#dc2626;">-</span>
+      </div>
+      <div class="price-row">
+        <span>Rate</span>
+        <span>₹2 per minute</span>
+      </div>
+      <div class="price-row total-row" style="color:#dc2626;">
+        <span>Extra Charge</span>
+        <span id="otmAmount">₹0</span>
+      </div>
+    </div>
+
+    <!-- OT Payment Method -->
+    <div style="font-size:13px;font-weight:600;
+      color:#444;margin-bottom:10px;">
+      Select Payment Method
+    </div>
+    <div class="pay-options">
+      <div class="pay-opt selected" id="otPayUPI"
+        onclick="selectOTPay('upi')">
+        <div class="pay-opt-icon">📱</div>
+        <div class="pay-opt-name">UPI</div>
+      </div>
+      <div class="pay-opt" id="otPayCard"
+        onclick="selectOTPay('card')">
+        <div class="pay-opt-icon">💳</div>
+        <div class="pay-opt-name">Card</div>
+      </div>
+      <div class="pay-opt" id="otPayCash"
+        onclick="selectOTPay('cash')">
+        <div class="pay-opt-icon">💵</div>
+        <div class="pay-opt-name">Cash</div>
+      </div>
+    </div>
+
+    <!-- OT UPI -->
+    <div class="upi-sec show" id="otUpiSec">
+      <label style="display:block;font-size:13px;font-weight:500;
+        color:#444;margin:14px 0 5px;">UPI ID</label>
+      <input type="text" id="otUpiId"
+        placeholder="e.g. 9876543210@upi"
+        style="width:100%;padding:10px 14px;border:1px solid #ddd;
+        border-radius:8px;font-size:14px;outline:none;"/>
+    </div>
+
+    <!-- OT Card -->
+    <div class="card-sec" id="otCardSec">
+      <label style="display:block;font-size:13px;font-weight:500;
+        color:#444;margin:14px 0 5px;">Card Number</label>
+      <input type="text" id="otCardNum"
+        placeholder="1234 5678 9012 3456" maxlength="19"
+        style="width:100%;padding:10px 14px;border:1px solid #ddd;
+        border-radius:8px;font-size:14px;outline:none;"/>
+      <div class="dt-grid" style="margin-top:10px;">
+        <div>
+          <label style="display:block;font-size:12px;
+            color:#444;margin-bottom:4px;">Expiry</label>
+          <input type="text" id="otCardExp" placeholder="MM/YY"
+            maxlength="5"
+            style="width:100%;padding:10px;border:1px solid #ddd;
+            border-radius:8px;font-size:14px;outline:none;"/>
+        </div>
+        <div>
+          <label style="display:block;font-size:12px;
+            color:#444;margin-bottom:4px;">CVV</label>
+          <input type="text" id="otCardCvv" placeholder="123"
+            maxlength="3"
+            style="width:100%;padding:10px;border:1px solid #ddd;
+            border-radius:8px;font-size:14px;outline:none;"/>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-error" id="otError"></div>
+
+    <!-- OT Processing -->
+    <div class="processing" id="otProcessing">
+      <div class="spinner"
+        style="border-top-color:#dc2626;"></div>
+      <p style="color:#dc2626;font-weight:600;">
+        Processing Payment...
+      </p>
+    </div>
+
+    <!-- OT Success -->
+    <div class="success-scr" id="otSuccess">
+      <div class="success-icon">✅</div>
+      <h3 style="color:#16a34a;">Payment Done!</h3>
+      <p style="color:#64748b;font-size:13px;">
+        Overtime charges paid successfully.
+      </p>
+    </div>
+
+    <button class="pay-btn" id="otPayBtn"
+      style="background:linear-gradient(135deg,#dc2626,#b91c1c);"
+      onclick="processOTPay()">
+      💳 Pay Extra: <span id="otPayBtnAmt">₹0</span>
+    </button>
+
+    <button onclick="closeOvertimeModal()"
+      style="width:100%;padding:10px;background:#f3f4f6;
+      color:#555;border:none;border-radius:8px;
+      font-size:13px;cursor:pointer;margin-top:10px;">
+      Remind Me Later
+    </button>
+  </div>
+</div>
+
+<!-- ===== MAIN BOOKING MODAL ===== -->
+<div class="modal-overlay" id="bookingModal">
+  <div class="modal">
+
+    <!-- STEP TABS -->
+    <div class="steps">
+      <div class="step-tab active" id="stepTab1">
+        1. Details
+      </div>
+      <div class="step-tab" id="stepTab2">
+        2. Date & Time
+      </div>
+      <div class="step-tab" id="stepTab3">
+        3. Payment
+      </div>
+    </div>
+
+    <h2>🚗 Book Parking Slot</h2>
+    <p class="modal-subtitle">
+      Slot: <strong id="modalSlotName">-</strong>
+    </p>
+
+    <!-- STEP 1: Details -->
+    <div class="step-content active" id="step1">
+      <label>Vehicle Number</label>
+      <input type="text" id="vehicleNumber"
+        placeholder="e.g. MH-12-AB-1234"/>
+
+      <label>Your Full Name</label>
+      <input type="text" id="customerName"
+        placeholder="Enter your full name"/>
+
+      <label>Phone Number</label>
+      <input type="tel" id="customerPhone"
+        placeholder="10-digit mobile number"/>
+
+      <div class="form-error" id="err1"></div>
+
+      <div class="modal-btns">
+        <button class="btn-cancel-modal"
+          onclick="closeModal()">Cancel</button>
+        <button class="btn-next"
+          onclick="goStep2()">Next →</button>
+      </div>
+    </div>
+
+    <!-- STEP 2: Date & Time -->
+    <div class="step-content" id="step2">
+
+      <!-- Start -->
+      <div class="dt-section">
+        <div class="dt-section-title">🟢 Start Date & Time</div>
+        <div class="dt-grid">
+          <div>
+            <label>Start Date</label>
+            <input type="date" id="startDate"
+              onchange="updatePrice()"/>
+          </div>
+          <div>
+            <label>Start Time</label>
+            <input type="time" id="startTime"
+              onchange="updatePrice()"/>
+          </div>
+        </div>
+      </div>
+
+      <!-- End -->
+      <div class="dt-section">
+        <div class="dt-section-title">🔴 End Date & Time</div>
+        <div class="dt-grid">
+          <div>
+            <label>End Date</label>
+            <input type="date" id="endDate"
+              onchange="updatePrice()"/>
+          </div>
+          <div>
+            <label>End Time</label>
+            <input type="time" id="endTime"
+              onchange="updatePrice()"/>
+          </div>
+        </div>
+      </div>
+
+      <!-- Conflict -->
+      <div class="conflict-box" id="conflictBox">
+        ⚠️ <span id="conflictMsg"></span>
+      </div>
+
+      <!-- Price -->
+      <div class="price-box" id="priceBox">
+        <div class="price-box-title">💰 Price Breakdown</div>
+        <div class="price-row">
+          <span>From</span>
+          <span id="prFrom">-</span>
+        </div>
+        <div class="price-row">
+          <span>To</span>
+          <span id="prTo">-</span>
+        </div>
+        <div class="price-row">
+          <span>Duration</span>
+          <span id="prDuration">-</span>
+        </div>
+        <div class="price-row">
+          <span>Rate</span>
+          <span>₹1/min (₹60/hr)</span>
+        </div>
+        <div class="price-row total-row">
+          <span>Total</span>
+          <span id="prTotal">₹0</span>
+        </div>
+        <div class="price-note">
+          ⚠️ ₹2/minute extra will be charged after
+          end time if vehicle is not removed.
+        </div>
+      </div>
+
+      <div class="form-error" id="err2"></div>
+
+      <div class="modal-btns">
+        <button class="btn-back"
+          onclick="goStep1()">← Back</button>
+        <button class="btn-next"
+          onclick="goStep3()">Next →</button>
+      </div>
+    </div>
+
+    <!-- STEP 3: Payment -->
+    <div class="step-content" id="step3">
+
+      <!-- Summary -->
+      <div class="price-box show">
+        <div class="price-box-title">💰 Payment Summary</div>
+        <div class="price-row">
+          <span>Slot</span>
+          <span id="paySlot">-</span>
+        </div>
+        <div class="price-row">
+          <span>From</span>
+          <span id="payFrom">-</span>
+        </div>
+        <div class="price-row">
+          <span>To</span>
+          <span id="payTo">-</span>
+        </div>
+        <div class="price-row">
+          <span>Duration</span>
+          <span id="payDuration">-</span>
+        </div>
+        <div class="price-row total-row">
+          <span>Total</span>
+          <span id="payTotal">₹0</span>
+        </div>
+      </div>
+
+      <!-- Payment Method -->
+      <label style="margin-top:16px;">
+        Select Payment Method
+      </label>
+      <div class="pay-options">
+        <div class="pay-opt selected" id="payUPI"
+          onclick="selectPay('upi')">
+          <div class="pay-opt-icon">📱</div>
+          <div class="pay-opt-name">UPI</div>
+        </div>
+        <div class="pay-opt" id="payCard"
+          onclick="selectPay('card')">
+          <div class="pay-opt-icon">💳</div>
+          <div class="pay-opt-name">Card</div>
+        </div>
+        <div class="pay-opt" id="payCash"
+          onclick="selectPay('cash')">
+          <div class="pay-opt-icon">💵</div>
+          <div class="pay-opt-name">Cash</div>
+        </div>
+      </div>
+
+      <!-- UPI -->
+      <div class="upi-sec show" id="upiSec">
+        <label>UPI ID</label>
+        <input type="text" id="upiId"
+          placeholder="e.g. 9876543210@upi"/>
+      </div>
+
+      <!-- Card -->
+      <div class="card-sec" id="cardSec">
+        <label>Card Number</label>
+        <input type="text" id="cardNum"
+          placeholder="1234 5678 9012 3456" maxlength="19"/>
+        <div class="dt-grid" style="margin-top:10px;">
+          <div>
+            <label>Expiry (MM/YY)</label>
+            <input type="text" id="cardExp"
+              placeholder="MM/YY" maxlength="5"/>
+          </div>
+          <div>
+            <label>CVV</label>
+            <input type="text" id="cardCvv"
+              placeholder="123" maxlength="3"/>
+          </div>
+        </div>
+      </div>
+
+      <div class="form-error" id="err3"></div>
+
+      <button class="pay-btn" id="payNowBtn"
+        onclick="processPayment()">
+        💳 Pay <span id="payBtnAmt">₹0</span>
+        & Confirm Booking
+      </button>
+
+      <div class="modal-btns" style="margin-top:10px;">
+        <button class="btn-back"
+          onclick="goStep2Back()">← Back</button>
+      </div>
+    </div>
+
+    <!-- Processing -->
+    <div class="processing" id="processingDiv">
+      <div class="spinner"></div>
+      <h3 style="color:#2563eb;">Processing Payment...</h3>
+      <p style="color:#64748b;font-size:13px;margin-top:8px;">
+        Please wait...
+      </p>
+    </div>
+
+    <!-- Success -->
+    <div class="success-scr" id="successDiv">
+      <div class="success-icon">✅</div>
+      <h3 style="color:#16a34a;font-size:20px;">
+        Booking Confirmed!
+      </h3>
+      <p id="sucSlot" style="color:#64748b;margin:4px 0;"></p>
+      <p id="sucTime" style="color:#64748b;margin:4px 0;"></p>
+      <p id="sucAmt"
+        style="font-weight:700;color:#16a34a;
+        font-size:16px;margin-top:8px;"></p>
+      <p style="font-size:11px;color:#94a3b8;margin-top:10px;">
+        Closing in 3 seconds...
+      </p>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ===== FIREBASE CONFIG =====
+const firebaseConfig = {
+  apiKey: "AIzaSyB-jKmcTmYw0HVYFx2jptLRVM7FVLuoB3Q",
+  authDomain: "smart-parking-system-4ca7c.firebaseapp.com",
+  databaseURL: "https://smart-parking-system-4ca7c-default-rtdb.firebaseio.com",
+  projectId: "smart-parking-system-4ca7c",
+  storageBucket: "smart-parking-system-4ca7c.firebasestorage.app",
+  messagingSenderId: "833611629772",
+  appId: "1:833611629772:web:983dafd30df9b7dc74ee69"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth  = firebase.auth();
+const rtdb  = firebase.database();
+const db    = firebase.firestore();
+
+// ===== GLOBALS =====
+let currentUser       = null;
+let selSlotKey        = '';
+let selSlotLabel      = '';
+let activeBookingId   = null;
+let activeBookingData = null;
+let selPayMethod      = 'upi';
+let selOTPayMethod    = 'upi';
+let calcAmount        = 0;
+let otInterval        = null;
+let otCheckInterval   = null;
+
+const RATE     = 1;   // ₹1 per minute
+const OT_RATE  = 2;   // ₹2 per minute overtime
+const MIN_MINS = 15;  // minimum 15 minutes
+
+// ===== HELPER: is overtime pending and unpaid? =====
+function isOvertimePending() {
+  if (!activeBookingData) return false;
+  if (!activeBookingData.endTimestamp) return false;
+  const now = Date.now();
+  if (now <= activeBookingData.endTimestamp) return false;
+  // overtime exists — check if already paid
+  if (activeBookingData.overtimePaid === true) return false;
+  return true;
+}
+
+// ===== AUTH =====
+auth.onAuthStateChanged(user => {
+  if (!user) {
+    window.location.href = 'login.html';
+  } else {
+    currentUser = user;
+    document.getElementById('userEmail').textContent = user.email;
+    loadSlots();
+    loadMyBooking();
+  }
+});
+
+// ===== FORMAT HELPERS =====
+function fmtDT(ts) {
+  const d = new Date(ts);
+  return d.toLocaleDateString('en-IN',
+    {day:'2-digit', month:'short', year:'numeric'}) +
+    ' ' +
+    d.toLocaleTimeString('en-IN',
+    {hour:'2-digit', minute:'2-digit'});
+}
+
+function fmtDur(mins) {
+  const days = Math.floor(mins / 1440);
+  const hrs  = Math.floor((mins % 1440) / 60);
+  const m    = Math.floor(mins % 60);
+  let s = '';
+  if (days > 0) s += days + 'd ';
+  if (hrs  > 0) s += hrs  + 'h ';
+  if (m    > 0) s += m    + 'm';
+  return s.trim() || '0m';
+}
+
+function showErr(id, msg) {
+  const e = document.getElementById(id);
+  if (e) { e.textContent = msg; e.style.display = 'block'; }
+}
+function hideErr(id) {
+  const e = document.getElementById(id);
+  if (e) { e.style.display = 'none'; e.textContent = ''; }
+}
+
+// ===== LOAD SLOTS =====
+function loadSlots() {
+  rtdb.ref('slots').on('value', snap => {
+    const data = snap.val();
+    if (!data) return;
+
+    const grid = document.getElementById('slotGrid');
+    let v = 0, o = 0, b = 0;
+
+    grid.innerHTML = Object.entries(data).map(([key, slot]) => {
+      const status   = slot.status   || 'vacant';
+      const bookedBy = slot.bookedBy || '';
+      const bFrom    = slot.bookedFrom  || 0;
+      const bUntil   = slot.bookedUntil || 0;
+
+      if (status === 'vacant')  v++;
+      else if (status === 'booked') b++;
+      else o++;
+
+      const icon = status === 'occupied' ? '🔴'
+                 : status === 'booked'   ? '🟡' : '🟢';
+
+      const statusTxt = status === 'occupied' ? 'Occupied'
+                      : status === 'booked'   ? 'Booked' : 'Vacant';
+
+      let timeHTML = '';
+      if (status === 'booked' && bFrom && bUntil) {
+        timeHTML = `<div class="slot-booking-time">
+          🟢 ${fmtDT(bFrom)}<br>
+          🔴 ${fmtDT(bUntil)}
+        </div>`;
+      }
+
+      const myEmail = currentUser ? currentUser.email : '';
+      let btnHTML = '';
+
+      if (status === 'vacant') {
+        btnHTML = `<button class="book-btn"
+          data-key="${key}" data-label="${slot.label}"
+          onclick="openModal(this.dataset.key,this.dataset.label)">
+          Book this slot
+        </button>`;
+      } else if (status === 'booked' && bookedBy === myEmail) {
+        btnHTML = `<button class="cancel-btn"
+          data-key="${key}"
+          onclick="cancelBySlot(this.dataset.key)">
+          Cancel My Booking
+        </button>`;
+      } else if (status === 'booked') {
+        btnHTML = `<button class="book-btn" disabled>Reserved</button>`;
+      } else {
+        btnHTML = `<button class="book-btn" disabled>Occupied</button>`;
+      }
+
+      let byHTML = '';
+      if (status === 'booked' && bookedBy) {
+        byHTML = bookedBy === myEmail
+          ? `<div class="slot-bookedby">🏷 Booked by You</div>`
+          : `<div class="slot-bookedby">🔒 Reserved</div>`;
+      }
+
+      return `<div class="slot-card ${status}">
+        <div class="slot-header">
+          <div class="slot-name">${slot.label}</div>
+          <div class="slot-icon">${icon}</div>
+        </div>
+        <span class="slot-status">${statusTxt}</span>
+        ${byHTML}
+        ${timeHTML}
+        <div class="slot-time">Updated: ${new Date().toLocaleTimeString()}</div>
+        ${btnHTML}
+      </div>`;
+    }).join('');
+
+    document.getElementById('vCount').textContent = v;
+    document.getElementById('oCount').textContent = o;
+    document.getElementById('bCount').textContent = b;
+  });
+}
+
+// ===== LOAD MY BOOKING =====
+function loadMyBooking() {
+  if (!currentUser) return;
+
+  db.collection('bookings')
+    .where('userId', '==', currentUser.uid)
+    .where('status', '==', 'active')
+    .onSnapshot(snap => {
+      const bookDiv = document.getElementById('myBooking');
+      const otDiv   = document.getElementById('overtimeAlert');
+
+      if (otCheckInterval) { clearInterval(otCheckInterval); otCheckInterval = null; }
+      if (otInterval)      { clearInterval(otInterval);      otInterval      = null; }
+
+      if (snap.empty) {
+        activeBookingId   = null;
+        activeBookingData = null;
+        bookDiv.style.display = 'none';
+        otDiv.style.display   = 'none';
+        return;
+      }
+
+      const doc = snap.docs[0];
+      activeBookingId   = doc.id;
+      activeBookingData = doc.data();
+
+      // Fill booking card
+      document.getElementById('mySlot').textContent    = activeBookingData.slotLabel    || '-';
+      document.getElementById('myVehicle').textContent = activeBookingData.vehicleNumber || '-';
+      document.getElementById('myAmount').textContent  = '₹' + (activeBookingData.totalAmount || 0);
+
+      if (activeBookingData.startTimestamp && activeBookingData.endTimestamp) {
+        document.getElementById('myFrom').textContent     = fmtDT(activeBookingData.startTimestamp);
+        document.getElementById('myTo').textContent       = fmtDT(activeBookingData.endTimestamp);
+        document.getElementById('myDuration').textContent = fmtDur(activeBookingData.durationMinutes || 0);
+      } else {
+        document.getElementById('myFrom').textContent     = 'N/A';
+        document.getElementById('myTo').textContent       = 'N/A';
+        document.getElementById('myDuration').textContent = 'N/A';
+      }
+
+      bookDiv.style.display = 'block';
+
+      checkOvertime();
+      otCheckInterval = setInterval(checkOvertime, 30000);
+    });
+}
+
+// ===== CHECK OVERTIME =====
+function checkOvertime() {
+  if (!activeBookingData || !activeBookingData.endTimestamp) return;
+
+  const now   = Date.now();
+  const endTs = activeBookingData.endTimestamp;
+  const otDiv = document.getElementById('overtimeAlert');
+
+  // If overtime already paid, hide alert
+  if (activeBookingData.overtimePaid === true) {
+    otDiv.style.display = 'none';
+    if (otInterval) { clearInterval(otInterval); otInterval = null; }
+    return;
+  }
+
+  if (now <= endTs) {
+    otDiv.style.display = 'none';
+    if (otInterval) { clearInterval(otInterval); otInterval = null; }
+    return;
+  }
+
+  // Show overtime alert
+  const otMins  = Math.floor((now - endTs) / 60000);
+  const extra   = otMins * OT_RATE;
+  const original = activeBookingData.totalAmount || 0;
+  const totalDue = original + extra;
+
+  document.getElementById('otSlot').textContent    = activeBookingData.slotLabel    || '-';
+  document.getElementById('otVehicle').textContent = activeBookingData.vehicleNumber || '-';
+  document.getElementById('otEndedAt').textContent = fmtDT(endTs);
+  document.getElementById('otOriginal').textContent = '₹' + original;
+  document.getElementById('otExtra').textContent    = '₹' + extra;
+  document.getElementById('otTotalDue').textContent = '₹' + totalDue;
+
+  otDiv.style.display = 'block';
+
+  // Start live timer
+  if (!otInterval) {
+    otInterval = setInterval(() => {
+      const diff = Date.now() - endTs;
+      const ts   = Math.floor(diff / 1000);
+      const hh   = String(Math.floor(ts / 3600)).padStart(2, '0');
+      const mm   = String(Math.floor((ts % 3600) / 60)).padStart(2, '0');
+      const ss   = String(ts % 60).padStart(2, '0');
+
+      const timerEl = document.getElementById('otTimer');
+      if (timerEl) timerEl.textContent = `${hh}:${mm}:${ss}`;
+
+      // Update charge live
+      const liveMins  = Math.floor(diff / 60000);
+      const liveExtra = liveMins * OT_RATE;
+      const liveTotal = (activeBookingData.totalAmount || 0) + liveExtra;
+
+      const otExtraEl = document.getElementById('otExtra');
+      const otTotalEl = document.getElementById('otTotalDue');
+      if (otExtraEl) otExtraEl.textContent = '₹' + liveExtra;
+      if (otTotalEl) otTotalEl.textContent = '₹' + liveTotal;
+    }, 1000);
+  }
+}
+
+// ===== OPEN OVERTIME MODAL =====
+function openOvertimeModal() {
+  if (!activeBookingData) return;
+
+  const now    = Date.now();
+  const endTs  = activeBookingData.endTimestamp;
+  const otMins = Math.floor((now - endTs) / 60000);
+  const extra  = otMins * OT_RATE;
+
+  document.getElementById('otmSlot').textContent     = activeBookingData.slotLabel    || '-';
+  document.getElementById('otmVehicle').textContent  = activeBookingData.vehicleNumber || '-';
+  document.getElementById('otmDuration').textContent = fmtDur(otMins);
+  document.getElementById('otmAmount').textContent   = '₹' + extra;
+  document.getElementById('otPayBtnAmt').textContent = '₹' + extra;
+
+  // Reset OT modal UI
+  selOTPayMethod = 'upi';
+  selectOTPay('upi');
+  hideErr('otError');
+  document.getElementById('otProcessing').classList.remove('show');
+  document.getElementById('otSuccess').classList.remove('show');
+  document.getElementById('otPayBtn').style.display = 'block';
+  document.getElementById('otUpiId').value = '';
+
+  const ov = document.getElementById('otModalOverlay');
+  ov.style.display    = 'flex';
+  ov.style.pointerEvents = 'all';
+  ov.classList.add('active');
+}
+
+// ===== CLOSE OVERTIME MODAL =====
+function closeOvertimeModal() {
+  const ov = document.getElementById('otModalOverlay');
+  ov.classList.remove('active');
+  ov.style.display       = 'none';
+  ov.style.pointerEvents = 'none';
+}
+
+// ===== SELECT OT PAYMENT =====
+function selectOTPay(method) {
+  selOTPayMethod = method;
+
+  ['otPayUPI', 'otPayCard', 'otPayCash'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('selected');
+  });
+
+  const map = { upi: 'otPayUPI', card: 'otPayCard', cash: 'otPayCash' };
+  const sel = document.getElementById(map[method]);
+  if (sel) sel.classList.add('selected');
+
+  const otUpi  = document.getElementById('otUpiSec');
+  const otCard = document.getElementById('otCardSec');
+  if (otUpi)  otUpi.classList.remove('show');
+  if (otCard) otCard.classList.remove('show');
+  if (method === 'upi'  && otUpi)  otUpi.classList.add('show');
+  if (method === 'card' && otCard) otCard.classList.add('show');
+}
+
+// ===== PROCESS OT PAYMENT =====
+async function processOTPay() {
+  // Validate payment details
+  if (selOTPayMethod === 'upi') {
+    const uid = document.getElementById('otUpiId').value.trim();
+    if (!uid || !uid.includes('@')) {
+      showErr('otError', 'Enter a valid UPI ID (e.g. 9876543210@upi)');
+      return;
+    }
+  } else if (selOTPayMethod === 'card') {
+    const cn = document.getElementById('otCardNum').value.replace(/\s/g, '');
+    if (cn.length < 16) {
+      showErr('otError', 'Enter valid card details.');
+      return;
+    }
+  }
+  // cash needs no validation
+
+  hideErr('otError');
+
+  // Show processing
+  document.getElementById('otPayBtn').style.display = 'none';
+  document.getElementById('otProcessing').classList.add('show');
+
+  // Calculate final overtime amount at moment of payment
+  const now    = Date.now();
+  const endTs  = activeBookingData.endTimestamp;
+  const otMins = Math.floor((now - endTs) / 60000);
+  const extra  = Math.max(otMins * OT_RATE, OT_RATE); // minimum 1 minute charge
+
+  const payId = 'OTPAY' + Date.now() +
+    Math.random().toString(36).substr(2, 5).toUpperCase();
+
+  // Simulate payment processing delay
+  await new Promise(r => setTimeout(r, 2000));
+
+  try {
+    // 1. Update booking document with overtime payment info
+    await db.collection('bookings').doc(activeBookingId).update({
+      overtimePaid:          true,
+      overtimeMinutes:       otMins,
+      overtimeCharge:        extra,
+      overtimePaymentMethod: selOTPayMethod,
+      overtimePaymentId:     payId,
+      overtimePaidAt:        firebase.firestore.FieldValue.serverTimestamp(),
+      totalFinalAmount:      (activeBookingData.totalAmount || 0) + extra
+    });
+
+    // 2. Save overtime payment as SEPARATE payment record
+    //    (manager revenue query picks this up too)
+    await db.collection('payments').add({
+      bookingId:     activeBookingId,
+      userId:        currentUser.uid,
+      userEmail:     currentUser.email,
+      slotLabel:     activeBookingData.slotLabel,
+      vehicleNumber: activeBookingData.vehicleNumber,
+      type:          'overtime',
+      amount:        extra,
+      overtimeMins:  otMins,
+      paymentMethod: selOTPayMethod,
+      paymentId:     payId,
+      paymentStatus: 'paid',          // ← needed for manager revenue sum
+      paidAt:        firebase.firestore.FieldValue.serverTimestamp()
+    });
+
+    // 3. Also add overtime as a NEW completed booking-style record so
+    //    manager's existing revenue logic (totalAmount on bookings) picks it up
+    await db.collection('bookings').doc(activeBookingId).update({
+      // We store overtime charge separately so manager revenue code
+      // that sums totalAmount will see it via the payments collection
+      overtimeRevenueSaved: true
+    });
+
+    // Update local data so isOvertimePending() returns false immediately
+    activeBookingData.overtimePaid = true;
+
+    // Hide live timer
+    if (otInterval) { clearInterval(otInterval); otInterval = null; }
+
+    // Hide overtime alert banner
+    document.getElementById('overtimeAlert').style.display = 'none';
+
+    // Show success screen
+    document.getElementById('otProcessing').classList.remove('show');
+    document.getElementById('otSuccess').classList.add('show');
+
+    // Close modal after 2 seconds
+    setTimeout(() => {
+      closeOvertimeModal();
+      // Reset success screen for next time
+      document.getElementById('otSuccess').classList.remove('show');
+    }, 2000);
+
+  } catch (err) {
+    console.error('OT payment error:', err);
+    document.getElementById('otProcessing').classList.remove('show');
+    document.getElementById('otPayBtn').style.display = 'block';
+    showErr('otError', 'Payment failed: ' + err.message);
+  }
+}
+
+// ===== OPEN BOOKING MODAL =====
+function openModal(slotKey, slotLabel) {
+  if (activeBookingId) {
+    alert('⚠ You already have an active booking for ' +
+      (activeBookingData ? activeBookingData.slotLabel : 'a slot') +
+      '.\nPlease cancel it first.');
+    return;
+  }
+
+  selSlotKey   = slotKey;
+  selSlotLabel = slotLabel;
+
+  document.getElementById('modalSlotName').textContent   = slotLabel;
+  document.getElementById('vehicleNumber').value         = '';
+  document.getElementById('customerName').value          = '';
+  document.getElementById('customerPhone').value         = '';
+  document.getElementById('upiId').value                 = '';
+
+  hideErr('err1'); hideErr('err2'); hideErr('err3');
+  document.getElementById('conflictBox').classList.remove('show');
+  document.getElementById('priceBox').classList.remove('show');
+
+  // Set today as default dates
+  const now  = new Date();
+  const yyyy = now.getFullYear();
+  const mm   = String(now.getMonth() + 1).padStart(2, '0');
+  const dd   = String(now.getDate()).padStart(2, '0');
+  const today = `${yyyy}-${mm}-${dd}`;
+
+  document.getElementById('startDate').value = today;
+  document.getElementById('startDate').min   = today;
+  document.getElementById('endDate').value   = today;
+  document.getElementById('endDate').min     = today;
+
+  const hh  = String(now.getHours()).padStart(2, '0');
+  const min = String(now.getMinutes()).padStart(2, '0');
+  document.getElementById('startTime').value = `${hh}:${min}`;
+
+  const endT = new Date(now.getTime() + 60 * 60000);
+  document.getElementById('endTime').value =
+    String(endT.getHours()).padStart(2, '0') + ':' +
+    String(endT.getMinutes()).padStart(2, '0');
+
+  selPayMethod = 'upi';
+
+  // Reset steps
+  document.getElementById('processingDiv').classList.remove('show');
+  document.getElementById('successDiv').classList.remove('show');
+  document.getElementById('step3').style.display = 'block';
+
+  showStep(1);
+
+  const modal = document.getElementById('bookingModal');
+  modal.style.display       = 'flex';
+  modal.style.pointerEvents = 'all';
+  modal.classList.add('active');
+
+  setTimeout(() => selectPay('upi'), 100);
+}
+
+// ===== CLOSE MODAL =====
+function closeModal() {
+  const modal = document.getElementById('bookingModal');
+  modal.classList.remove('active');
+  modal.style.display       = 'none';
+  modal.style.pointerEvents = 'none';
+}
+
+// ===== SHOW STEP =====
+function showStep(n) {
+  for (let i = 1; i <= 3; i++) {
+    document.getElementById('step' + i).classList.remove('active');
+    const tab = document.getElementById('stepTab' + i);
+    tab.classList.remove('active', 'done');
+    if (i < n)      tab.classList.add('done');
+    else if (i === n) tab.classList.add('active');
+  }
+  document.getElementById('step' + n).classList.add('active');
+}
+
+function goStep1()     { hideErr('err1'); showStep(1); }
+function goStep2Back() { hideErr('err2'); showStep(2); updatePrice(); }
+
+// ===== STEP 1 → NEXT =====
+function goStep2() {
+  const v = document.getElementById('vehicleNumber').value.trim();
+  const n = document.getElementById('customerName').value.trim();
+  const p = document.getElementById('customerPhone').value.trim();
+
+  if (!v || !n || !p) { showErr('err1', 'Please fill in all fields.'); return; }
+  if (v.length < 4)   { showErr('err1', 'Enter a valid vehicle number.'); return; }
+  if (!/^\d{10}$/.test(p)) { showErr('err1', 'Enter a valid 10-digit phone number.'); return; }
+
+  hideErr('err1');
+  showStep(2);
+  updatePrice();
+}
+
+// ===== STEP 2 → NEXT =====
+async function goStep3() {
+  const sd = document.getElementById('startDate').value;
+  const st = document.getElementById('startTime').value;
+  const ed = document.getElementById('endDate').value;
+  const et = document.getElementById('endTime').value;
+
+  if (!sd || !st || !ed || !et) {
+    showErr('err2', 'Please fill in all date and time fields.'); return;
+  }
+
+  const startDT = new Date(sd + 'T' + st);
+  const endDT   = new Date(ed + 'T' + et);
+  const nowDT   = new Date();
+
+  if (startDT >= endDT) {
+    showErr('err2', 'End date/time must be after start date/time.'); return;
+  }
+  if (startDT < new Date(nowDT.getTime() - 5 * 60000)) {
+    showErr('err2', 'Start date/time cannot be in the past.'); return;
+  }
+
+  const durMins = Math.round((endDT - startDT) / 60000);
+  if (durMins < MIN_MINS) {
+    showErr('err2', `Minimum booking is ${MIN_MINS} minutes.`); return;
+  }
+
+  const ok = await checkAvailability(selSlotKey, startDT.getTime(), endDT.getTime());
+  if (!ok) return;
+
+  hideErr('err2');
+  calcAmount = Math.ceil(durMins * RATE);
+  const durStr = fmtDur(durMins);
+
+  document.getElementById('paySlot').textContent     = selSlotLabel;
+  document.getElementById('payFrom').textContent     = fmtDT(startDT);
+  document.getElementById('payTo').textContent       = fmtDT(endDT);
+  document.getElementById('payDuration').textContent = durStr;
+  document.getElementById('payTotal').textContent    = '₹' + calcAmount;
+  document.getElementById('payBtnAmt').textContent   = '₹' + calcAmount;
+
+  showStep(3);
+}
+
+// ===== CHECK AVAILABILITY =====
+async function checkAvailability(slotKey, startTs, endTs) {
+  try {
+    const snap = await db.collection('bookings')
+      .where('slotKey', '==', slotKey)
+      .where('status',  '==', 'active')
+      .get();
+
+    for (const doc of snap.docs) {
+      const b = doc.data();
+      if (b.startTimestamp && b.endTimestamp) {
+        if (startTs < b.endTimestamp && endTs > b.startTimestamp) {
+          document.getElementById('conflictBox').classList.add('show');
+          document.getElementById('conflictMsg').textContent =
+            `Slot already booked from ${fmtDT(b.startTimestamp)} ` +
+            `to ${fmtDT(b.endTimestamp)}. Choose a different time.`;
+          showErr('err2', 'Time conflict! Please choose a different time.');
+          return false;
+        }
+      }
+    }
+
+    document.getElementById('conflictBox').classList.remove('show');
+    return true;
+  } catch (e) {
+    console.error('Availability check error:', e);
+    return true;
+  }
+}
+
+// ===== UPDATE PRICE =====
+function updatePrice() {
+  const sd = document.getElementById('startDate').value;
+  const st = document.getElementById('startTime').value;
+  const ed = document.getElementById('endDate').value;
+  const et = document.getElementById('endTime').value;
+
+  if (!sd || !st || !ed || !et) return;
+
+  const startDT = new Date(sd + 'T' + st);
+  const endDT   = new Date(ed + 'T' + et);
+
+  if (startDT >= endDT) {
+    document.getElementById('priceBox').classList.remove('show'); return;
+  }
+
+  const durMins = Math.round((endDT - startDT) / 60000);
+  calcAmount = Math.ceil(durMins * RATE);
+
+  document.getElementById('prFrom').textContent     = fmtDT(startDT);
+  document.getElementById('prTo').textContent       = fmtDT(endDT);
+  document.getElementById('prDuration').textContent = fmtDur(durMins);
+  document.getElementById('prTotal').textContent    = '₹' + calcAmount;
+  document.getElementById('priceBox').classList.add('show');
+}
+
+// ===== SELECT PAYMENT =====
+function selectPay(method) {
+  selPayMethod = method;
+
+  const upi  = document.getElementById('payUPI');
+  const card = document.getElementById('payCard');
+  const cash = document.getElementById('payCash');
+  const upiS = document.getElementById('upiSec');
+  const carS = document.getElementById('cardSec');
+
+  if (upi)  upi.classList.remove('selected');
+  if (card) card.classList.remove('selected');
+  if (cash) cash.classList.remove('selected');
+
+  if (method === 'upi'  && upi)  upi.classList.add('selected');
+  if (method === 'card' && card) card.classList.add('selected');
+  if (method === 'cash' && cash) cash.classList.add('selected');
+
+  if (upiS) upiS.classList.remove('show');
+  if (carS) carS.classList.remove('show');
+  if (method === 'upi'  && upiS) upiS.classList.add('show');
+  if (method === 'card' && carS) carS.classList.add('show');
+}
+
+// ===== PROCESS PAYMENT =====
+async function processPayment() {
+  if (selPayMethod === 'upi') {
+    const uid = document.getElementById('upiId').value.trim();
+    if (!uid || !uid.includes('@')) {
+      showErr('err3', 'Enter a valid UPI ID (e.g. 9876543210@upi)'); return;
+    }
+  } else if (selPayMethod === 'card') {
+    const cn  = document.getElementById('cardNum').value.replace(/\s/g, '');
+    const exp = document.getElementById('cardExp').value;
+    const cvv = document.getElementById('cardCvv').value;
+    if (cn.length < 16 || !exp || cvv.length < 3) {
+      showErr('err3', 'Enter valid card details.'); return;
+    }
+  }
+
+  hideErr('err3');
+  document.getElementById('step3').style.display = 'none';
+  document.getElementById('processingDiv').classList.add('show');
+
+  await new Promise(r => setTimeout(r, 2000));
+  await confirmBooking();
+}
+
+// ===== CONFIRM BOOKING =====
+async function confirmBooking() {
+  const vehicle = document.getElementById('vehicleNumber').value.trim().toUpperCase();
+  const name    = document.getElementById('customerName').value.trim();
+  const phone   = document.getElementById('customerPhone').value.trim();
+  const sd      = document.getElementById('startDate').value;
+  const st      = document.getElementById('startTime').value;
+  const ed      = document.getElementById('endDate').value;
+  const et      = document.getElementById('endTime').value;
+
+  const startDT  = new Date(sd + 'T' + st);
+  const endDT    = new Date(ed + 'T' + et);
+  const startTs  = startDT.getTime();
+  const endTs    = endDT.getTime();
+  const durMins  = Math.round((endTs - startTs) / 60000);
+  const totalAmt = Math.ceil(durMins * RATE);
+
+  try {
+    // Check existing active booking
+    const existing = await db.collection('bookings')
+      .where('userId', '==', currentUser.uid)
+      .where('status', '==', 'active')
+      .get();
+
+    if (!existing.empty) {
+      document.getElementById('processingDiv').classList.remove('show');
+      document.getElementById('step3').style.display = 'block';
+      showErr('err3', '⚠ You already have an active booking!');
+      return;
+    }
+
+    // Check availability again
+    const ok = await checkAvailability(selSlotKey, startTs, endTs);
+    if (!ok) {
+      document.getElementById('processingDiv').classList.remove('show');
+      document.getElementById('step3').style.display = 'block';
+      showErr('err3', 'Slot no longer available for this time.');
+      return;
+    }
+
+    // Check physical slot
+    const slotSnap = await rtdb.ref('slots/' + selSlotKey).once('value');
+    const slotData = slotSnap.val();
+    if (slotData && slotData.status === 'occupied') {
+      document.getElementById('processingDiv').classList.remove('show');
+      document.getElementById('step3').style.display = 'block';
+      showErr('err3', 'This slot is currently occupied by a vehicle.');
+      return;
+    }
+
+    const payId = 'PAY' + Date.now() +
+      Math.random().toString(36).substr(2, 5).toUpperCase();
+
+    // Save to Firestore bookings
+    await db.collection('bookings').add({
+      slotKey:         selSlotKey,
+      slotLabel:       selSlotLabel,
+      userId:          currentUser.uid,
+      userEmail:       currentUser.email,
+      customerName:    name,
+      customerPhone:   phone,
+      vehicleNumber:   vehicle,
+      bookedAt:        firebase.firestore.FieldValue.serverTimestamp(),
+      startDate:       sd,
+      startTime:       st,
+      endDate:         ed,
+      endTime:         et,
+      startTimestamp:  startTs,
+      endTimestamp:    endTs,
+      durationMinutes: durMins,
+      totalAmount:     totalAmt,
+      paymentStatus:   'paid',
+      paymentMethod:   selPayMethod,
+      paymentId:       payId,
+      overtimePaid:    false,
+      status:          'active'
+    });
+
+    // Update Realtime DB slot status
+    const nowTs = Date.now();
+    const upd   = { bookedBy: currentUser.email, bookedFrom: startTs, bookedUntil: endTs };
+    if (startTs <= nowTs + 15 * 60000) upd.status = 'booked';
+    await rtdb.ref('slots/' + selSlotKey).update(upd);
+
+    // Show success
+    document.getElementById('processingDiv').classList.remove('show');
+    document.getElementById('successDiv').classList.add('show');
+    document.getElementById('sucSlot').textContent = '🅿 ' + selSlotLabel;
+    document.getElementById('sucTime').textContent =
+      '🕐 ' + fmtDT(startDT) + ' → ' + fmtDT(endDT);
+    document.getElementById('sucAmt').textContent  = '💰 Paid: ₹' + totalAmt;
+
+    setTimeout(() => {
+      closeModal();
+      document.getElementById('step3').style.display = 'block';
+      document.getElementById('successDiv').classList.remove('show');
+    }, 3000);
+
+  } catch (err) {
+    console.error('Booking error:', err);
+    document.getElementById('processingDiv').classList.remove('show');
+    document.getElementById('step3').style.display = 'block';
+    showErr('err3', 'Booking failed: ' + err.message);
+  }
+}
+
+// ===== CANCEL BOOKING =====
+// ⛔ BLOCKED if overtime is unpaid
+async function cancelBooking() {
+  if (!activeBookingId || !activeBookingData) return;
+
+  // ── NEW: block cancellation if overtime is pending ──────────────────
+  if (isOvertimePending()) {
+    alert(
+      '⚠ You cannot cancel this booking while overtime charges are pending.\n\n' +
+      'Please pay the overtime charges first using the\n' +
+      '"Pay Overtime Charges Now" button above.'
+    );
+    return;
+  }
+  // ────────────────────────────────────────────────────────────────────
+
+  if (!confirm('❌ Cancel booking for ' + activeBookingData.slotLabel + '?')) return;
+
+  try {
+    const all = await db.collection('bookings')
+      .where('userId', '==', currentUser.uid)
+      .where('status', '==', 'active')
+      .get();
+
+    const batch  = db.batch();
+    const toFree = [];
+
+    all.forEach(doc => {
+      batch.update(doc.ref, {
+        status:      'cancelled',
+        cancelledAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+      toFree.push(doc.data().slotKey);
+    });
+
+    await batch.commit();
+
+    for (const k of toFree) {
+      await rtdb.ref('slots/' + k).update({
+        status: 'vacant', bookedBy: '',
+        bookedFrom: 0, bookedUntil: 0
+      });
+    }
+
+    if (otInterval)     clearInterval(otInterval);
+    if (otCheckInterval) clearInterval(otCheckInterval);
+
+    alert('✅ Booking cancelled!');
+  } catch (err) {
+    alert('❌ Failed: ' + err.message);
+  }
+}
+
+// ===== CANCEL BY SLOT =====
+// ⛔ BLOCKED if overtime is unpaid
+async function cancelBySlot(slotKey) {
+  // ── NEW: block cancellation if overtime is pending ──────────────────
+  if (isOvertimePending()) {
+    alert(
+      '⚠ You cannot cancel this booking while overtime charges are pending.\n\n' +
+      'Please pay the overtime charges first using the\n' +
+      '"Pay Overtime Charges Now" button above.'
+    );
+    return;
+  }
+  // ────────────────────────────────────────────────────────────────────
+
+  if (!confirm('❌ Cancel your booking for this slot?')) return;
+
+  try {
+    const q = await db.collection('bookings')
+      .where('userId',  '==', currentUser.uid)
+      .where('slotKey', '==', slotKey)
+      .where('status',  '==', 'active')
+      .get();
+
+    if (q.empty) {
+      await rtdb.ref('slots/' + slotKey).update({
+        status: 'vacant', bookedBy: '',
+        bookedFrom: 0, bookedUntil: 0
+      });
+      alert('✅ Slot freed!');
+      return;
+    }
+
+    const batch = db.batch();
+    q.forEach(doc => batch.update(doc.ref, {
+      status:      'cancelled',
+      cancelledAt: firebase.firestore.FieldValue.serverTimestamp()
+    }));
+    await batch.commit();
+
+    await rtdb.ref('slots/' + slotKey).update({
+      status: 'vacant', bookedBy: '',
+      bookedFrom: 0, bookedUntil: 0
+    });
+
+    alert('✅ Booking cancelled!');
+  } catch (err) {
+    alert('❌ Failed: ' + err.message);
+  }
+}
+
+// ===== LOGOUT =====
+function logout() {
+  if (isOvertimePending()) {
+    alert(
+      '⚠ You cannot logout while overtime charges are pending.\n\n' +
+      'Please pay the overtime charges first.'
+    );
+    return;
+  }
+  if (otInterval)      clearInterval(otInterval);
+  if (otCheckInterval) clearInterval(otCheckInterval);
+  auth.signOut().then(() => window.location.href = 'index.html');
+}
+
+// ===== CARD FORMAT =====
+document.addEventListener('DOMContentLoaded', () => {
+  const cn = document.getElementById('cardNum');
+  if (cn) {
+    cn.addEventListener('input', function () {
+      let v = this.value.replace(/\D/g, '').substring(0, 16);
+      this.value = v.replace(/(.{4})/g, '$1 ').trim();
+    });
+  }
+  const ce = document.getElementById('cardExp');
+  if (ce) {
+    ce.addEventListener('input', function () {
+      let v = this.value.replace(/\D/g, '');
+      if (v.length >= 2) v = v.substring(0, 2) + '/' + v.substring(2, 4);
+      this.value = v;
+    });
+  }
+});
+</script>
+</body>
+</html>

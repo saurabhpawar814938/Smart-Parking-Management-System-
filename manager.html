@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Manager Dashboard — Parking System</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%25' stop-color='%232563eb'/><stop offset='100%25' stop-color='%2316a34a'/></linearGradient></defs><rect width='100' height='100' rx='25' fill='url(%23g)'/><text x='50' y='72' font-size='72' font-weight='900' text-anchor='middle' fill='white' font-family='Arial'>P</text></svg>"/>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Arial, sans-serif; background: #f0f2f5; }
+
+/* ===== TOP BAR ===== */
+.topbar {
+  background: #1e293b; color: #fff; padding: 14px 24px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.topbar-title { font-size: 17px; font-weight: 700; }
+.topbar-badge {
+  font-size: 10px; background: #f59e0b; color: #000;
+  padding: 2px 8px; border-radius: 10px; margin-left: 8px; font-weight: 600;
+}
+.user-info { font-size: 12px; color: #94a3b8; }
+.btn-logout {
+  padding: 6px 16px; background: #fee2e2; color: #dc2626;
+  border: none; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500;
+}
+.btn-logout:hover { background: #fecaca; }
+
+/* ===== CONTAINER ===== */
+.container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+
+/* ===== SUMMARY CARDS ===== */
+.summary {
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  gap: 14px; margin-bottom: 24px;
+}
+.sum-card {
+  background: #fff; border-radius: 12px; border: 1px solid #e5e7eb;
+  padding: 16px; text-align: center;
+}
+.sum-num { font-size: 28px; font-weight: 700; }
+.sum-label { font-size: 12px; color: #888; margin-top: 4px; }
+.vacant-n { color: #16a34a; }
+.occupied-n { color: #dc2626; }
+.booked-n { color: #f59e0b; }
+.total-n { color: #2563eb; }
+.revenue-n { color: #7c3aed; }
+
+/* ===== SECTION TITLE ===== */
+.section-title {
+  font-size: 16px; font-weight: 700; color: #1e293b;
+  margin-bottom: 14px; display: flex; align-items: center; gap: 8px;
+}
+
+/* ===== SLOT GRID ===== */
+.slot-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 14px; margin-bottom: 30px;
+}
+.slot-card {
+  background: #fff; border-radius: 12px; border: 1px solid #e5e7eb;
+  border-top: 4px solid #ccc; padding: 16px; text-align: center;
+}
+.slot-card.vacant { border-top-color: #16a34a; }
+.slot-card.occupied { border-top-color: #dc2626; }
+.slot-card.booked { border-top-color: #f59e0b; }
+.slot-icon-big { font-size: 32px; margin-bottom: 8px; }
+.slot-name { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+.slot-status-badge {
+  font-size: 11px; font-weight: 600; padding: 3px 14px;
+  border-radius: 20px; display: inline-block;
+}
+.vacant .slot-status-badge { background: #dcfce7; color: #16a34a; }
+.occupied .slot-status-badge { background: #fee2e2; color: #dc2626; }
+.booked .slot-status-badge { background: #fef3c7; color: #f59e0b; }
+.slot-detail { font-size: 11px; color: #888; margin-top: 8px; }
+.slot-booker { font-size: 11px; color: #f59e0b; margin-top: 4px; font-weight: 500; }
+.slot-booking-time {
+  font-size: 10px; color: #6b7280; margin-top: 4px;
+  background: #f9fafb; padding: 3px 6px; border-radius: 4px;
+}
+
+/* ===== FORCE FREE BUTTON ===== */
+.force-free-btn {
+  margin-top: 10px; padding: 6px 14px; background: #dc2626; color: #fff;
+  border: none; border-radius: 6px; cursor: pointer; font-size: 11px; font-weight: 500;
+}
+.force-free-btn:hover { background: #b91c1c; }
+
+/* ===== FILTER BAR ===== */
+.filter-bar {
+  display: flex; gap: 10px; margin-bottom: 16px;
+  align-items: center; flex-wrap: wrap;
+}
+.filter-btn {
+  padding: 6px 18px; border: 1px solid #e5e7eb; background: #fff;
+  border-radius: 20px; cursor: pointer; font-size: 12px; font-weight: 500; color: #555;
+}
+.filter-btn.active { background: #2563eb; color: #fff; border-color: #2563eb; }
+.filter-btn:hover { background: #eff6ff; color: #2563eb; }
+.filter-btn.active:hover { background: #1d4ed8; color: #fff; }
+.booking-count { font-size: 12px; color: #888; margin-left: auto; }
+
+/* ===== SEARCH BAR ===== */
+.search-bar {
+  display: flex; gap: 10px; margin-bottom: 16px; align-items: center;
+}
+.search-input {
+  flex: 1; padding: 8px 14px; border: 1px solid #e5e7eb;
+  border-radius: 8px; font-size: 13px; outline: none;
+}
+.search-input:focus { border-color: #2563eb; }
+
+/* ===== REVENUE CARD ===== */
+.revenue-card {
+  background: linear-gradient(135deg, #7c3aed, #4f46e5);
+  border-radius: 12px; padding: 20px; margin-bottom: 20px;
+  color: #fff; display: flex; justify-content: space-between; align-items: center;
+}
+.revenue-card h3 { font-size: 14px; opacity: 0.85; margin-bottom: 6px; }
+.revenue-card .amount { font-size: 32px; font-weight: 700; }
+.revenue-card .sub { font-size: 12px; opacity: 0.7; margin-top: 4px; }
+.revenue-breakdown { display: flex; gap: 24px; }
+.rev-item { text-align: center; }
+.rev-item .rev-num { font-size: 20px; font-weight: 700; }
+.rev-item .rev-label { font-size: 11px; opacity: 0.75; }
+
+/* ===== BOOKINGS TABLE ===== */
+.table-wrapper {
+  background: #fff; border-radius: 12px; border: 1px solid #e5e7eb;
+  overflow: hidden; margin-bottom: 30px;
+}
+.table-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; min-width: 1100px; }
+thead { background: #f8fafc; }
+th {
+  padding: 12px 14px; font-size: 11px; font-weight: 600;
+  color: #64748b; text-align: left; text-transform: uppercase;
+  border-bottom: 1px solid #e5e7eb; white-space: nowrap;
+}
+td {
+  padding: 11px 14px; font-size: 13px; color: #334155;
+  border-bottom: 1px solid #f1f5f9; vertical-align: middle;
+}
+tr:last-child td { border-bottom: none; }
+tr:hover { background: #f8fafc; }
+
+/* ===== STATUS BADGES ===== */
+.status-active {
+  background: #dcfce7; color: #16a34a; padding: 3px 10px;
+  border-radius: 12px; font-size: 11px; font-weight: 600;
+}
+.status-cancelled {
+  background: #fee2e2; color: #dc2626; padding: 3px 10px;
+  border-radius: 12px; font-size: 11px; font-weight: 600;
+}
+.status-completed {
+  background: #e0f2fe; color: #0369a1; padding: 3px 10px;
+  border-radius: 12px; font-size: 11px; font-weight: 600;
+}
+
+/* ===== PAYMENT METHOD BADGE ===== */
+.pay-badge {
+  padding: 2px 8px; border-radius: 8px; font-size: 10px;
+  font-weight: 700; display: inline-block;
+}
+.pay-upi { background: #fef3c7; color: #92400e; }
+.pay-card { background: #ede9fe; color: #5b21b6; }
+.pay-cash { background: #dcfce7; color: #166534; }
+.pay-na { background: #f1f5f9; color: #64748b; }
+
+/* ===== ACTION BUTTONS ===== */
+.cancel-booking-btn {
+  padding: 4px 12px; background: #fee2e2; color: #dc2626;
+  border: 1px solid #fecaca; border-radius: 6px; cursor: pointer;
+  font-size: 11px; font-weight: 500;
+}
+.cancel-booking-btn:hover { background: #dc2626; color: #fff; }
+
+/* ===== AMOUNT CELL ===== */
+.amount-cell { font-weight: 700; color: #16a34a; }
+.amount-cell.overtime { color: #dc2626; }
+
+/* ===== TIME CELL ===== */
+.time-cell { font-size: 12px; }
+.time-cell .date { color: #64748b; font-size: 11px; }
+.time-cell .time { font-weight: 600; color: #1e293b; }
+.time-cell .duration { color: #7c3aed; font-size: 11px; }
+
+/* ===== NO BOOKINGS ===== */
+.no-bookings {
+  padding: 40px; text-align: center; color: #94a3b8; font-size: 14px;
+}
+
+/* ===== OVERTIME BADGE ===== */
+.overtime-tag {
+  background: #fee2e2; color: #dc2626; font-size: 9px;
+  font-weight: 700; padding: 1px 5px; border-radius: 4px;
+  display: inline-block; margin-left: 4px;
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 768px) {
+  .summary { grid-template-columns: repeat(2, 1fr); }
+  .slot-grid { grid-template-columns: repeat(2, 1fr); }
+  .revenue-breakdown { gap: 12px; }
+}
+@media (max-width: 480px) {
+  .slot-grid { grid-template-columns: 1fr; }
+  .summary { grid-template-columns: repeat(2, 1fr); }
+  .revenue-card { flex-direction: column; gap: 16px; }
+}
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div>
+    <div class="topbar-title">
+      🅿 Smart Parking <span class="topbar-badge">MANAGER</span>
+    </div>
+    <div class="user-info" id="userEmail">Loading...</div>
+  </div>
+  <button class="btn-logout" onclick="logout()">Logout</button>
+</div>
+
+<div class="container">
+
+  <!-- SUMMARY CARDS -->
+  <div class="summary">
+    <div class="sum-card">
+      <div class="sum-num vacant-n" id="vCount">-</div>
+      <div class="sum-label">Vacant</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-num booked-n" id="bCount">-</div>
+      <div class="sum-label">Booked</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-num occupied-n" id="oCount">-</div>
+      <div class="sum-label">Occupied</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-num total-n">4</div>
+      <div class="sum-label">Total Slots</div>
+    </div>
+    <div class="sum-card">
+      <div class="sum-num revenue-n" id="totalRevenue">₹0</div>
+      <div class="sum-label">Total Revenue</div>
+    </div>
+  </div>
+
+  <!-- REVENUE CARD -->
+  <div class="revenue-card">
+    <div>
+      <h3>💰 Revenue Overview</h3>
+      <div class="amount" id="revenueAmount">₹0</div>
+      <div class="sub">Total collected from all bookings</div>
+    </div>
+    <div class="revenue-breakdown">
+      <div class="rev-item">
+        <div class="rev-num" id="upiRevenue">₹0</div>
+        <div class="rev-label">📱 UPI</div>
+      </div>
+      <div class="rev-item">
+        <div class="rev-num" id="cardRevenue">₹0</div>
+        <div class="rev-label">💳 Card</div>
+      </div>
+      <div class="rev-item">
+        <div class="rev-num" id="cashRevenue">₹0</div>
+        <div class="rev-label">💵 Cash</div>
+      </div>
+      <div class="rev-item">
+        <div class="rev-num" id="totalBookingsCount">0</div>
+        <div class="rev-label">📋 Bookings</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLOT STATUS -->
+  <div class="section-title">🅿 Parking Slots Status</div>
+  <div class="slot-grid" id="slotGrid"></div>
+
+  <!-- ALL BOOKINGS -->
+  <div class="section-title">📋 All Bookings</div>
+
+  <!-- FILTER + SEARCH -->
+  <div class="search-bar">
+    <input type="text" class="search-input" id="searchInput"
+      placeholder="🔍 Search by name, vehicle, phone, slot..."
+      oninput="searchBookings()"/>
+  </div>
+
+  <div class="filter-bar">
+    <button class="filter-btn active" id="filterAll" onclick="filterBookings('all')">All</button>
+    <button class="filter-btn" id="filterActive" onclick="filterBookings('active')">Active</button>
+    <button class="filter-btn" id="filterCancelled" onclick="filterBookings('cancelled')">Cancelled</button>
+    <button class="filter-btn" id="filterUPI" onclick="filterBookings('upi')">📱 UPI</button>
+    <button class="filter-btn" id="filterCard" onclick="filterBookings('card')">💳 Card</button>
+    <button class="filter-btn" id="filterCash" onclick="filterBookings('cash')">💵 Cash</button>
+    <span class="booking-count" id="bookingCount">0 bookings</span>
+  </div>
+
+  <!-- BOOKINGS TABLE -->
+  <div class="table-wrapper">
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Customer</th>
+            <th>Phone</th>
+            <th>Vehicle</th>
+            <th>Slot</th>
+            <th>Booking Date & Time</th>
+            <th>Duration</th>
+            <th>Amount</th>
+            <th>Payment</th>
+            <th>Booked At</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="bookingsBody">
+          <tr><td colspan="12" class="no-bookings">Loading bookings...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ===== FIREBASE CONFIG =====
+const firebaseConfig = {
+  apiKey: "AIzaSyB-jKmcTmYw0HVYFx2jptLRVM7FVLuoB3Q",
+  authDomain: "smart-parking-system-4ca7c.firebaseapp.com",
+  databaseURL: "https://smart-parking-system-4ca7c-default-rtdb.firebaseio.com",
+  projectId: "smart-parking-system-4ca7c",
+  storageBucket: "smart-parking-system-4ca7c.firebasestorage.app",
+  messagingSenderId: "833611629772",
+  appId: "1:833611629772:web:983dafd30df9b7dc74ee69"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const rtdb = firebase.database();
+const firestore = firebase.firestore();
+
+let currentFilter = 'all';
+let allBookings = [];
+let searchQuery = '';
+
+// ===== AUTH GUARD =====
+auth.onAuthStateChanged(async user => {
+  if (!user) {
+    window.location.href = 'login.html';
+    return;
+  }
+  try {
+    const userDoc = await firestore.collection('users').doc(user.uid).get();
+    const role = userDoc.exists ? userDoc.data().role : 'customer';
+    if (role !== 'manager') {
+      alert('⚠️ Access denied! Only managers can access this page.');
+      auth.signOut();
+      window.location.href = 'index.html';
+      return;
+    }
+    document.getElementById('userEmail').textContent = user.email;
+    loadSlots();
+    loadBookings();
+  } catch (err) {
+    console.error('Auth check error:', err);
+    window.location.href = 'index.html';
+  }
+});
+
+// ===== LOAD SLOTS =====
+function loadSlots() {
+  rtdb.ref('slots').on('value', snapshot => {
+    const data = snapshot.val();
+    if (!data) return;
+    const grid = document.getElementById('slotGrid');
+    let vacant = 0, occupied = 0, booked = 0;
+
+    grid.innerHTML = Object.entries(data).map(([key, slot]) => {
+      const status = slot.status || 'vacant';
+      const bookedBy = slot.bookedBy || '';
+      const bookedFrom = slot.bookedFrom || 0;
+      const bookedUntil = slot.bookedUntil || 0;
+
+      if (status === 'vacant') vacant++;
+      else if (status === 'booked') booked++;
+      else occupied++;
+
+      let icon = '🟢';
+      if (status === 'occupied') icon = '🔴';
+      if (status === 'booked') icon = '🟡';
+
+      let statusText = 'Vacant';
+      if (status === 'occupied') statusText = 'Occupied';
+      if (status === 'booked') statusText = 'Booked';
+
+      let bookerHTML = '';
+      if (status === 'booked' && bookedBy) {
+        bookerHTML = `<div class="slot-booker">👤 ${bookedBy}</div>`;
+      }
+
+      // Show booking time if available
+      let bookingTimeHTML = '';
+      if (bookedFrom && bookedUntil) {
+        const fromStr = new Date(bookedFrom).toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'});
+        const toStr = new Date(bookedUntil).toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'});
+        bookingTimeHTML = `<div class="slot-booking-time">⏰ ${fromStr} - ${toStr}</div>`;
+      }
+
+      let actionHTML = '';
+      if (status === 'booked') {
+        actionHTML = `<button class="force-free-btn" onclick="forceFreeSlot('${key}')">Force Free</button>`;
+      }
+
+      return `<div class="slot-card ${status}">
+        <div class="slot-icon-big">${icon}</div>
+        <div class="slot-name">${slot.label}</div>
+        <span class="slot-status-badge">${statusText}</span>
+        ${bookerHTML}
+        ${bookingTimeHTML}
+        <div class="slot-detail">Updated: ${new Date().toLocaleTimeString()}</div>
+        ${actionHTML}
+      </div>`;
+    }).join('');
+
+    document.getElementById('vCount').textContent = vacant;
+    document.getElementById('oCount').textContent = occupied;
+    document.getElementById('bCount').textContent = booked;
+  });
+}
+
+// ===== LOAD BOOKINGS =====
+function loadBookings() {
+  firestore.collection('bookings')
+    .orderBy('bookedAt', 'desc')
+    .onSnapshot(async snapshot => {
+      allBookings = [];
+      let totalRev = 0, upiRev = 0, cardRev = 0, cashRev = 0;
+
+      snapshot.forEach(doc => {
+        const data = { id: doc.id, ...doc.data() };
+        allBookings.push(data);
+
+        // ── Base booking amount ──────────────────────────────────────
+        if (data.paymentStatus === 'paid' && data.totalAmount) {
+          totalRev += data.totalAmount;
+          if (data.paymentMethod === 'upi')  upiRev  += data.totalAmount;
+          else if (data.paymentMethod === 'card') cardRev += data.totalAmount;
+          else if (data.paymentMethod === 'cash') cashRev += data.totalAmount;
+        }
+
+        // ── Overtime charge (if paid) ────────────────────────────────
+        if (data.overtimePaid === true && data.overtimeCharge) {
+          totalRev += data.overtimeCharge;
+          const otMethod = (data.overtimePaymentMethod || '').toLowerCase();
+          if (otMethod === 'upi')       upiRev  += data.overtimeCharge;
+          else if (otMethod === 'card') cardRev += data.overtimeCharge;
+          else if (otMethod === 'cash') cashRev += data.overtimeCharge;
+        }
+      });
+
+      // Update revenue display
+      document.getElementById('revenueAmount').textContent      = '₹' + totalRev;
+      document.getElementById('totalRevenue').textContent       = '₹' + totalRev;
+      document.getElementById('upiRevenue').textContent         = '₹' + upiRev;
+      document.getElementById('cardRevenue').textContent        = '₹' + cardRev;
+      document.getElementById('cashRevenue').textContent        = '₹' + cashRev;
+      document.getElementById('totalBookingsCount').textContent = allBookings.length;
+
+      renderBookings();
+    });
+}
+
+// ===== RENDER BOOKINGS =====
+function renderBookings() {
+  const tbody = document.getElementById('bookingsBody');
+  let filtered = allBookings;
+
+  // Apply filter
+  if (currentFilter === 'active') {
+    filtered = allBookings.filter(b => b.status === 'active');
+  } else if (currentFilter === 'cancelled') {
+    filtered = allBookings.filter(b => b.status === 'cancelled');
+  } else if (currentFilter === 'upi') {
+    filtered = allBookings.filter(b => b.paymentMethod === 'upi');
+  } else if (currentFilter === 'card') {
+    filtered = allBookings.filter(b => b.paymentMethod === 'card');
+  } else if (currentFilter === 'cash') {
+    filtered = allBookings.filter(b => b.paymentMethod === 'cash');
+  }
+
+  // Apply search
+  if (searchQuery) {
+    const q = searchQuery.toLowerCase();
+    filtered = filtered.filter(b =>
+      (b.customerName && b.customerName.toLowerCase().includes(q)) ||
+      (b.vehicleNumber && b.vehicleNumber.toLowerCase().includes(q)) ||
+      (b.customerPhone && b.customerPhone.includes(q)) ||
+      (b.slotLabel && b.slotLabel.toLowerCase().includes(q)) ||
+      (b.userEmail && b.userEmail.toLowerCase().includes(q))
+    );
+  }
+
+  document.getElementById('bookingCount').textContent = filtered.length + ' bookings';
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="12" class="no-bookings">📭 No bookings found</td></tr>`;
+    return;
+  }
+
+  const now = Date.now();
+
+  tbody.innerHTML = filtered.map((booking, index) => {
+
+    // ===== BOOKING DATE & TIME =====
+    let timeCellHTML = '<span style="color:#94a3b8;">N/A</span>';
+    if (booking.startTimestamp && booking.endTimestamp) {
+      const startDT = new Date(booking.startTimestamp);
+      const endDT = new Date(booking.endTimestamp);
+      const dateStr = startDT.toLocaleDateString('en-IN', {day:'2-digit', month:'short', year:'numeric'});
+      const startStr = startDT.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'});
+      const endStr = endDT.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'});
+
+      // Check overtime
+      const isOvertime = booking.status === 'active' && now > booking.endTimestamp;
+      const overtimeTag = isOvertime ? '<span class="overtime-tag">OVERTIME</span>' : '';
+
+      timeCellHTML = `<div class="time-cell">
+        <div class="date">📅 ${dateStr}</div>
+        <div class="time">⏰ ${startStr} → ${endStr} ${overtimeTag}</div>
+      </div>`;
+    } else if (booking.bookedAt) {
+      // Old booking without time slots
+      const bookedDate = booking.bookedAt.toDate().toLocaleDateString('en-IN');
+      timeCellHTML = `<div class="time-cell">
+        <div class="date">📅 ${bookedDate}</div>
+        <div class="time" style="color:#94a3b8;">No time slot</div>
+      </div>`;
+    }
+
+    // ===== DURATION =====
+    let durationHTML = '<span style="color:#94a3b8;">N/A</span>';
+    if (booking.durationMinutes) {
+      const hrs = Math.floor(booking.durationMinutes / 60);
+      const mins = booking.durationMinutes % 60;
+      const durStr = (hrs > 0 ? hrs + 'h ' : '') + (mins > 0 ? mins + 'm' : '');
+      durationHTML = `<div class="time-cell">
+        <div class="time-cell duration">⏱ ${durStr}</div>
+        <div style="font-size:10px;color:#94a3b8;">${booking.durationMinutes} mins</div>
+      </div>`;
+    }
+
+    // ===== AMOUNT =====
+    let amountHTML = '<span style="color:#94a3b8;">N/A</span>';
+    if (booking.totalAmount) {
+      const isOvertime = booking.status === 'active' && now > (booking.endTimestamp || 0);
+      const overtimeMins = isOvertime ? Math.floor((now - booking.endTimestamp) / 60000) : 0;
+      const extraCharge = overtimeMins * 2; // ₹2 per minute overtime
+      const displayAmount = booking.totalAmount + extraCharge;
+
+      amountHTML = `<div>
+        <div class="amount-cell ${isOvertime ? 'overtime' : ''}">₹${displayAmount}</div>
+        ${extraCharge > 0 ? `<div style="font-size:10px;color:#dc2626;">+₹${extraCharge} overtime</div>` : ''}
+        ${booking.paymentStatus === 'paid' ? '<div style="font-size:10px;color:#16a34a;">✓ Paid</div>' : ''}
+      </div>`;
+    }
+
+    // ===== PAYMENT METHOD =====
+    let payHTML = '<span class="pay-badge pay-na">N/A</span>';
+    if (booking.paymentMethod) {
+      const method = booking.paymentMethod.toLowerCase();
+      let icon = '';
+      if (method === 'upi') { icon = '📱'; payHTML = `<span class="pay-badge pay-upi">${icon} UPI</span>`; }
+      else if (method === 'card') { icon = '💳'; payHTML = `<span class="pay-badge pay-card">${icon} Card</span>`; }
+      else if (method === 'cash') { icon = '💵'; payHTML = `<span class="pay-badge pay-cash">${icon} Cash</span>`; }
+    }
+
+    // ===== BOOKED AT =====
+    const bookedAtStr = booking.bookedAt
+      ? booking.bookedAt.toDate().toLocaleString('en-IN', {
+          day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'
+        })
+      : 'N/A';
+
+    // ===== STATUS =====
+    let statusHTML = '';
+    if (booking.status === 'active') {
+      statusHTML = `<span class="status-active">Active</span>`;
+    } else if (booking.status === 'cancelled') {
+      const cancelledBy = booking.cancelledBy === 'manager' ? ' (Manager)' : '';
+      statusHTML = `<span class="status-cancelled">Cancelled${cancelledBy}</span>`;
+    } else {
+      statusHTML = `<span class="status-completed">${booking.status || 'N/A'}</span>`;
+    }
+
+    // ===== ACTION =====
+    const actionHTML = booking.status === 'active'
+      ? `<button class="cancel-booking-btn"
+           onclick="managerCancelBooking('${booking.id}','${booking.slotKey}')">
+           Cancel
+         </button>`
+      : `<span style="color:#94a3b8;font-size:12px;">—</span>`;
+
+    return `<tr>
+      <td style="font-weight:600;color:#64748b;">${index + 1}</td>
+      <td>
+        <div style="font-weight:600;">${booking.customerName || 'N/A'}</div>
+        <div style="font-size:11px;color:#94a3b8;">${booking.userEmail || ''}</div>
+      </td>
+      <td>${booking.customerPhone || 'N/A'}</td>
+      <td><strong style="color:#1e293b;">${booking.vehicleNumber || 'N/A'}</strong></td>
+      <td>
+        <span style="font-weight:600;color:#2563eb;">${booking.slotLabel || 'N/A'}</span>
+      </td>
+      <td>${timeCellHTML}</td>
+      <td>${durationHTML}</td>
+      <td>${amountHTML}</td>
+      <td>${payHTML}</td>
+      <td style="font-size:11px;color:#64748b;">${bookedAtStr}</td>
+      <td>${statusHTML}</td>
+      <td>${actionHTML}</td>
+    </tr>`;
+  }).join('');
+}
+
+// ===== FILTER BOOKINGS =====
+function filterBookings(filter) {
+  currentFilter = filter;
+  const filters = ['All', 'Active', 'Cancelled', 'UPI', 'Card', 'Cash'];
+  const ids = ['filterAll', 'filterActive', 'filterCancelled', 'filterUPI', 'filterCard', 'filterCash'];
+  ids.forEach(id => document.getElementById(id).classList.remove('active'));
+
+  const map = { all:'filterAll', active:'filterActive', cancelled:'filterCancelled',
+                upi:'filterUPI', card:'filterCard', cash:'filterCash' };
+  if (map[filter]) document.getElementById(map[filter]).classList.add('active');
+  renderBookings();
+}
+
+// ===== SEARCH BOOKINGS =====
+function searchBookings() {
+  searchQuery = document.getElementById('searchInput').value.trim();
+  renderBookings();
+}
+
+// ===== MANAGER CANCEL BOOKING =====
+async function managerCancelBooking(bookingId, slotKey) {
+  const confirmCancel = confirm('❌ Cancel this booking?\nThis will free the slot.');
+  if (!confirmCancel) return;
+  try {
+    await firestore.collection('bookings').doc(bookingId).update({
+      status: 'cancelled',
+      cancelledAt: firebase.firestore.FieldValue.serverTimestamp(),
+      cancelledBy: 'manager'
+    });
+    await rtdb.ref('slots/' + slotKey).update({
+      status: 'vacant',
+      bookedBy: '',
+      bookedFrom: 0,
+      bookedUntil: 0
+    });
+    alert('✅ Booking cancelled and slot freed!');
+  } catch (err) {
+    console.error('Manager cancel error:', err);
+    alert('❌ Failed to cancel: ' + err.message);
+  }
+}
+
+// ===== FORCE FREE SLOT =====
+async function forceFreeSlot(slotKey) {
+  const confirmFree = confirm('⚠️ Force free this slot?\nThis will cancel the associated booking.');
+  if (!confirmFree) return;
+  try {
+    const bookingQuery = await firestore.collection('bookings')
+      .where('slotKey', '==', slotKey)
+      .where('status', '==', 'active')
+      .get();
+
+    const batch = firestore.batch();
+    bookingQuery.forEach(doc => {
+      batch.update(doc.ref, {
+        status: 'cancelled',
+        cancelledAt: firebase.firestore.FieldValue.serverTimestamp(),
+        cancelledBy: 'manager'
+      });
+    });
+    await batch.commit();
+
+    await rtdb.ref('slots/' + slotKey).update({
+      status: 'vacant',
+      bookedBy: '',
+      bookedFrom: 0,
+      bookedUntil: 0
+    });
+    alert('✅ Slot freed successfully!');
+  } catch (err) {
+    console.error('Force free error:', err);
+    alert('❌ Failed to free slot: ' + err.message);
+  }
+}
+
+// ===== LOGOUT =====
+function logout() {
+  auth.signOut().then(() => window.location.href = 'index.html');
+}
+</script>
+</body>
+</html>
